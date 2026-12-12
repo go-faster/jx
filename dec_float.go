@@ -106,6 +106,8 @@ NonDecimalLoop:
 			return float32(value), nil
 		case dotInNumber, expInNumber:
 			break NonDecimalLoop
+		case plusInNumber, minusInNumber:
+			return d.float32Slow()
 		}
 		if value > uint64SafeToMultiple10 {
 			return d.float32Slow()
@@ -206,6 +208,8 @@ NonDecimal:
 			return float64(value), nil
 		case dotInNumber, expInNumber:
 			break NonDecimal
+		case plusInNumber, minusInNumber:
+			return d.float64Slow()
 		}
 		if value > uint64SafeToMultiple10 {
 			return d.float64Slow()
