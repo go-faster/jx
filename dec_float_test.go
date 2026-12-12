@@ -182,6 +182,12 @@ func TestDecoderFloatUnexpectedChar(t *testing.T) {
 		{"-a", 0, "unexpected byte 97 'a' at 1"},
 		{"0a", 0, "unexpected byte 97 'a' at 1"},
 		{"0.a", 0, "unexpected byte 97 'a' at 2"},
+
+		// Sign after integer digits.
+		{"1-,", 0, `parsing "1-": invalid syntax`},
+		{"1+,", 0, `parsing "1+": invalid syntax`},
+		{"0- ", 0, "leading zero: unexpected byte 45 '-' at 1"},
+		{"12-3]", 0, `parsing "12-3": invalid syntax`},
 	}
 
 	for i, tt := range tests {
