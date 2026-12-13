@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -241,6 +242,34 @@ func BenchmarkDecoder_Float64(b *testing.B) {
 						b.Fatal(err)
 					}
 				}
+			})
+		})
+	}
+}
+
+// TestDecoder_Float64Exact checks that the fast path does not lose precision
+// or overflow for numbers with a big mantissa, the result must be exactly
+// what strconv.ParseFloat returns.
+func TestDecoder_Float64Exact(t *testing.T) {
+	for _, in := range []string{
+		"9502590975.959537",
+		"9529094222685586.8",
+		"-23266337119688879.257",
+		"260218180748214832.2175",
+		"-9297792943825985981.06964",
+		"18446744073709551615.5",
+		"9007199254740993.5",
+		"9007199254740992.1",
+		"123456789012345678.9",
+	} {
+		want, err := strconv.ParseFloat(in, 64)
+		require.NoError(t, err)
+
+		t.Run(in, func(t *testing.T) {
+			decodeStr(t, in+" ", func(t *testing.T, d *Decoder) {
+				v, err := d.Float64()
+				require.NoError(t, err)
+				require.Equal(t, want, v)
 			})
 		})
 	}

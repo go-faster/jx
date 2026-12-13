@@ -20,7 +20,9 @@ const (
 	endOfNumber
 	invalidCharForNumber
 
-	maxFloat64 = 1<<63 - 1
+	// maxFloat64 is the biggest integer such that every integer up to it
+	// is exactly representable as float64.
+	maxFloat64 = 1 << 53
 )
 
 func init() {
@@ -236,9 +238,13 @@ NonDecimal:
 				return 0, badToken(c, d.offset()+i)
 			}
 			decimalPlaces++
-			// Not checking for uint64SafeToMultiple10 here because
-			// if condition is positive value multiplied by 10 is
-			// guaranteed to be bigger than maxFloat64.
+			// The integer part is not limited by maxFloat64, so check before
+			// multiplying: value*10 must not overflow, and a mantissa above
+			// maxFloat64 is not exactly representable, so the division below
+			// would not be correctly rounded.
+			if value > maxFloat64 {
+				return d.float64Slow()
+			}
 			value = (value << 3) + (value << 1) + uint64(ind)
 			if value > maxFloat64 {
 				return d.float64Slow()
