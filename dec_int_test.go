@@ -3,7 +3,9 @@ package jx
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -229,5 +231,80 @@ func TestDecoderIntUnexpectedChar(t *testing.T) {
 				check(unsigned)
 			}
 		})
+	}
+}
+
+// TestDecoderIntOverflowStrconv checks that integers outside of the type's range
+// are rejected instead of silently wrapping around.
+func TestDecoderIntOverflowStrconv(t *testing.T) {
+	type intFunc struct {
+		name    string
+		bitSize int
+		signed  bool
+		fn      func(*Decoder) (string, error)
+	}
+	conv := func(v interface{}, err error) (string, error) {
+		return fmt.Sprint(v), err
+	}
+	funcs := []intFunc{
+		{"Int8", 8, true, func(d *Decoder) (string, error) { return conv(d.Int8()) }},
+		{"Int16", 16, true, func(d *Decoder) (string, error) { return conv(d.Int16()) }},
+		{"Int32", 32, true, func(d *Decoder) (string, error) { return conv(d.Int32()) }},
+		{"Int64", 64, true, func(d *Decoder) (string, error) { return conv(d.Int64()) }},
+		{"UInt8", 8, false, func(d *Decoder) (string, error) { return conv(d.UInt8()) }},
+		{"UInt16", 16, false, func(d *Decoder) (string, error) { return conv(d.UInt16()) }},
+		{"UInt32", 32, false, func(d *Decoder) (string, error) { return conv(d.UInt32()) }},
+		{"UInt64", 64, false, func(d *Decoder) (string, error) { return conv(d.UInt64()) }},
+	}
+	inputs := []string{
+		"127", "128", "129", "255", "256", "257", "999", "1000", "2560", "25600",
+		"32767", "32768", "65535", "65536", "65537", "99999", "655360", "6553600",
+		"2147483647", "2147483648", "4294967295", "4294967296", "4294967297",
+		"9999999999", "10000000000", "42949672960", "99999999999",
+		"9223372036854775807", "9223372036854775808", "9223372036854775809",
+		"18446744073709551615", "18446744073709551616", "18446744073709551617",
+		"92233720368547758071", "99999999999999999999", "184467440737095516150",
+	}
+	for _, f := range funcs {
+		for _, in := range inputs {
+			for _, neg := range []bool{false, true} {
+				if neg && !f.signed {
+					continue
+				}
+				s := in
+				if neg {
+					s = "-" + in
+				}
+				var want string
+				var wantErr error
+				if f.signed {
+					var v int64
+					v, wantErr = strconv.ParseInt(s, 10, f.bitSize)
+					want = fmt.Sprint(v)
+				} else {
+					var v uint64
+					v, wantErr = strconv.ParseUint(s, 10, f.bitSize)
+					want = fmt.Sprint(v)
+				}
+				t.Run(f.name+"/"+s, func(t *testing.T) {
+					// Whole input in the buffer, followed by a terminator.
+					got, err := f.fn(DecodeStr(s + " "))
+					if wantErr != nil {
+						require.Error(t, err)
+					} else {
+						require.NoError(t, err)
+						require.Equal(t, want, got)
+					}
+					// Streaming decoder with tiny reads.
+					got, err = f.fn(Decode(iotest.OneByteReader(strings.NewReader(s)), 512))
+					if wantErr != nil {
+						require.Error(t, err)
+					} else {
+						require.NoError(t, err)
+						require.Equal(t, want, got)
+					}
+				})
+			}
+		}
 	}
 }

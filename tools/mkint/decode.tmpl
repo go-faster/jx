@@ -118,11 +118,14 @@ func (d *Decoder) readU{{ title $.Name }}(c byte) (u{{ $.Name }}, error) {
 				return value, nil
 			}
 			if value > u{{ $.Name }}SafeToMultiple10 {
-				value2 := (value << 3) + (value << 1) + u{{ $.Name }}(ind)
-				if value2 < value {
+				if value > math.MaxU{{ $.Name }}/10 {
 					return 0, errOverflow
 				}
-				value = value2
+				value2 := (value << 3) + (value << 1)
+				if value2 > math.MaxU{{ $.Name }}-u{{ $.Name }}(ind) {
+					return 0, errOverflow
+				}
+				value = value2 + u{{ $.Name }}(ind)
 				continue
 			}
 			value = (value << 3) + (value << 1) + u{{ $.Name }}(ind)
