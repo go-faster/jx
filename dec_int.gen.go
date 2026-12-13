@@ -53,7 +53,7 @@ func (d *Decoder) readUInt8(c byte) (uint8, error) {
 		}
 	}
 	value := uint8(ind)
-	if d.tail-d.head > 3 {
+	if d.tail-d.head > 1 {
 		i := d.head
 		// Iteration 0.
 		ind2 := floatDigits[d.buf[i]]
@@ -71,47 +71,8 @@ func (d *Decoder) readUInt8(c byte) (uint8, error) {
 			value *= 1
 			return value, nil
 		}
-		i++
-		// Iteration 1.
-		ind3 := floatDigits[d.buf[i]]
-		switch ind3 {
-		case invalidCharForNumber:
-			return 0, badToken(d.buf[i], d.offset()+1)
-		case dotInNumber,
-			expInNumber,
-			plusInNumber,
-			minusInNumber:
-			err := badToken(d.buf[i], d.offset()+1)
-			return 0, errors.Wrap(err, "unexpected floating point character")
-		case endOfNumber:
-			d.head = i
-			value *= 10
-			value += uint8(ind2) * 1
-			return value, nil
-		}
-		i++
-		// Iteration 2.
-		ind4 := floatDigits[d.buf[i]]
-		switch ind4 {
-		case invalidCharForNumber:
-			return 0, badToken(d.buf[i], d.offset()+2)
-		case dotInNumber,
-			expInNumber,
-			plusInNumber,
-			minusInNumber:
-			err := badToken(d.buf[i], d.offset()+2)
-			return 0, errors.Wrap(err, "unexpected floating point character")
-		case endOfNumber:
-			d.head = i
-			value *= 100
-			value += uint8(ind2) * 10
-			value += uint8(ind3) * 1
-			return value, nil
-		}
 		d.head = i
-		value *= 100
-		value += uint8(ind2) * 10
-		value += uint8(ind3) * 1
+		value *= 1
 	}
 	for {
 		buf := d.buf[d.head:d.tail]
@@ -131,11 +92,14 @@ func (d *Decoder) readUInt8(c byte) (uint8, error) {
 				return value, nil
 			}
 			if value > uint8SafeToMultiple10 {
-				value2 := (value << 3) + (value << 1) + uint8(ind)
-				if value2 < value {
+				if value > math.MaxUint8/10 {
 					return 0, errOverflow
 				}
-				value = value2
+				value2 := (value << 3) + (value << 1)
+				if value2 > math.MaxUint8-uint8(ind) {
+					return 0, errOverflow
+				}
+				value = value2 + uint8(ind)
 				continue
 			}
 			value = (value << 3) + (value << 1) + uint8(ind)
@@ -215,7 +179,7 @@ func (d *Decoder) readUInt16(c byte) (uint16, error) {
 		}
 	}
 	value := uint16(ind)
-	if d.tail-d.head > 5 {
+	if d.tail-d.head > 3 {
 		i := d.head
 		// Iteration 0.
 		ind2 := floatDigits[d.buf[i]]
@@ -270,53 +234,10 @@ func (d *Decoder) readUInt16(c byte) (uint16, error) {
 			value += uint16(ind3) * 1
 			return value, nil
 		}
-		i++
-		// Iteration 3.
-		ind5 := floatDigits[d.buf[i]]
-		switch ind5 {
-		case invalidCharForNumber:
-			return 0, badToken(d.buf[i], d.offset()+3)
-		case dotInNumber,
-			expInNumber,
-			plusInNumber,
-			minusInNumber:
-			err := badToken(d.buf[i], d.offset()+3)
-			return 0, errors.Wrap(err, "unexpected floating point character")
-		case endOfNumber:
-			d.head = i
-			value *= 1000
-			value += uint16(ind2) * 100
-			value += uint16(ind3) * 10
-			value += uint16(ind4) * 1
-			return value, nil
-		}
-		i++
-		// Iteration 4.
-		ind6 := floatDigits[d.buf[i]]
-		switch ind6 {
-		case invalidCharForNumber:
-			return 0, badToken(d.buf[i], d.offset()+4)
-		case dotInNumber,
-			expInNumber,
-			plusInNumber,
-			minusInNumber:
-			err := badToken(d.buf[i], d.offset()+4)
-			return 0, errors.Wrap(err, "unexpected floating point character")
-		case endOfNumber:
-			d.head = i
-			value *= 10000
-			value += uint16(ind2) * 1000
-			value += uint16(ind3) * 100
-			value += uint16(ind4) * 10
-			value += uint16(ind5) * 1
-			return value, nil
-		}
 		d.head = i
-		value *= 10000
-		value += uint16(ind2) * 1000
-		value += uint16(ind3) * 100
-		value += uint16(ind4) * 10
-		value += uint16(ind5) * 1
+		value *= 100
+		value += uint16(ind2) * 10
+		value += uint16(ind3) * 1
 	}
 	for {
 		buf := d.buf[d.head:d.tail]
@@ -336,11 +257,14 @@ func (d *Decoder) readUInt16(c byte) (uint16, error) {
 				return value, nil
 			}
 			if value > uint16SafeToMultiple10 {
-				value2 := (value << 3) + (value << 1) + uint16(ind)
-				if value2 < value {
+				if value > math.MaxUint16/10 {
 					return 0, errOverflow
 				}
-				value = value2
+				value2 := (value << 3) + (value << 1)
+				if value2 > math.MaxUint16-uint16(ind) {
+					return 0, errOverflow
+				}
+				value = value2 + uint16(ind)
 				continue
 			}
 			value = (value << 3) + (value << 1) + uint16(ind)
@@ -420,7 +344,7 @@ func (d *Decoder) readUInt32(c byte) (uint32, error) {
 		}
 	}
 	value := uint32(ind)
-	if d.tail-d.head > 9 {
+	if d.tail-d.head > 8 {
 		i := d.head
 		// Iteration 0.
 		ind2 := floatDigits[d.buf[i]]
@@ -585,41 +509,15 @@ func (d *Decoder) readUInt32(c byte) (uint32, error) {
 			value += uint32(ind8) * 1
 			return value, nil
 		}
-		i++
-		// Iteration 8.
-		ind10 := floatDigits[d.buf[i]]
-		switch ind10 {
-		case invalidCharForNumber:
-			return 0, badToken(d.buf[i], d.offset()+8)
-		case dotInNumber,
-			expInNumber,
-			plusInNumber,
-			minusInNumber:
-			err := badToken(d.buf[i], d.offset()+8)
-			return 0, errors.Wrap(err, "unexpected floating point character")
-		case endOfNumber:
-			d.head = i
-			value *= 100000000
-			value += uint32(ind2) * 10000000
-			value += uint32(ind3) * 1000000
-			value += uint32(ind4) * 100000
-			value += uint32(ind5) * 10000
-			value += uint32(ind6) * 1000
-			value += uint32(ind7) * 100
-			value += uint32(ind8) * 10
-			value += uint32(ind9) * 1
-			return value, nil
-		}
 		d.head = i
-		value *= 100000000
-		value += uint32(ind2) * 10000000
-		value += uint32(ind3) * 1000000
-		value += uint32(ind4) * 100000
-		value += uint32(ind5) * 10000
-		value += uint32(ind6) * 1000
-		value += uint32(ind7) * 100
-		value += uint32(ind8) * 10
-		value += uint32(ind9) * 1
+		value *= 10000000
+		value += uint32(ind2) * 1000000
+		value += uint32(ind3) * 100000
+		value += uint32(ind4) * 10000
+		value += uint32(ind5) * 1000
+		value += uint32(ind6) * 100
+		value += uint32(ind7) * 10
+		value += uint32(ind8) * 1
 	}
 	for {
 		buf := d.buf[d.head:d.tail]
@@ -639,11 +537,14 @@ func (d *Decoder) readUInt32(c byte) (uint32, error) {
 				return value, nil
 			}
 			if value > uint32SafeToMultiple10 {
-				value2 := (value << 3) + (value << 1) + uint32(ind)
-				if value2 < value {
+				if value > math.MaxUint32/10 {
 					return 0, errOverflow
 				}
-				value = value2
+				value2 := (value << 3) + (value << 1)
+				if value2 > math.MaxUint32-uint32(ind) {
+					return 0, errOverflow
+				}
+				value = value2 + uint32(ind)
 				continue
 			}
 			value = (value << 3) + (value << 1) + uint32(ind)
@@ -942,11 +843,14 @@ func (d *Decoder) readUInt64(c byte) (uint64, error) {
 				return value, nil
 			}
 			if value > uint64SafeToMultiple10 {
-				value2 := (value << 3) + (value << 1) + uint64(ind)
-				if value2 < value {
+				if value > math.MaxUint64/10 {
 					return 0, errOverflow
 				}
-				value = value2
+				value2 := (value << 3) + (value << 1)
+				if value2 > math.MaxUint64-uint64(ind) {
+					return 0, errOverflow
+				}
+				value = value2 + uint64(ind)
 				continue
 			}
 			value = (value << 3) + (value << 1) + uint64(ind)

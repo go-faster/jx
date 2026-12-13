@@ -25,7 +25,10 @@ type IntType struct {
 
 func defineIntType(name string, maxN uint64) IntType {
 	formattedLen := len(strconv.FormatUint(maxN, 10))
-	decoderIters := formattedLen
+	// The unrolled fast path reads the first digit and then decoderIters more
+	// digits without overflow checks, so the digits it consumes must always fit.
+	// Any number of formattedLen-1 digits is smaller than maxN.
+	decoderIters := formattedLen - 2
 
 	const decoderItersLimit = 10 - 1
 	if decoderIters > decoderItersLimit {
