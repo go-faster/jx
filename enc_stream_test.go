@@ -106,3 +106,26 @@ func TestStreamingEncoderBufferSize(t *testing.T) {
 	e = NewStreamingEncoder(io.Discard, minEncoderBufSize-1)
 	assert.Equal(t, minEncoderBufSize, cap(e.w.Buf))
 }
+
+func TestEncoder_ResetWriterEmptyBuffer(t *testing.T) {
+	encode := func(t *testing.T, e *Encoder) {
+		var got strings.Builder
+		e.ResetWriter(&got)
+		require.GreaterOrEqual(t, cap(e.w.Buf), minEncoderBufSize)
+
+		e.Str("hello")
+		require.NoError(t, e.Close())
+		require.Equal(t, `"hello"`, got.String())
+	}
+
+	t.Run("ZeroValue", func(t *testing.T) {
+		encode(t, &Encoder{})
+	})
+	t.Run("AfterWriteError", func(t *testing.T) {
+		e := NewStreamingEncoder(&errWriter{err: errors.New("test")}, -1)
+		e.Str(strings.Repeat("a", encoderBufSize))
+		require.Error(t, e.Close())
+
+		encode(t, e)
+	})
+}
